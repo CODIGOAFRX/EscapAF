@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/escape.mjs",
+    "test": "node tests/riddles.mjs && node tests/escape.mjs",
     "test:views": "node tests/play.mjs"
   },
   "dependencies": {

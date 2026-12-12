@@ -49,6 +49,7 @@ try {
     }
   }
   const m = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  m.on('pageerror', (e) => errors.push(e.message))
   await m.goto(url)
   await m.waitForTimeout(900)
   await m.screenshot({ path: 'captures/mobile.jpg' })
@@ -56,6 +57,31 @@ try {
   await m.tap('[data-do="begin"]')
   await m.waitForTimeout(1800)
   await m.screenshot({ path: 'captures/touch.jpg' })
+  // Activar el diario en táctil y recuperar una partida de la edición anterior.
+  await m.tap('#diary')
+  await m.tap('[data-do="hint"]')
+  await m.tap('[data-do="resume"]')
+  await m.evaluate(() => {
+    localStorage.setItem(
+      'escapaf-v1',
+      JSON.stringify({
+        state: {
+          level: 2,
+          read: true,
+          item: false,
+          pulled: false,
+          unlocked: false,
+          wheels: [1, 3, 2],
+          jars: [0, 0],
+        },
+        elapsed: 131,
+      }),
+    )
+  })
+  await m.reload()
+  await m.tap('#play')
+  await m.waitForFunction(() => JSON.parse(localStorage.getItem('escapaf-v1')).state.wheels.length === 4)
+  assert.equal((await m.evaluate(() => JSON.parse(localStorage.getItem('escapaf-v1')))).state.level, 2)
   await m.close()
   assert.deepEqual(errors, [])
 } finally {

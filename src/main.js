@@ -1,7 +1,20 @@
 import * as T from 'three'
 import { World } from './world.js'
 import { storm } from './art.js'
-import { rooms, initial, numerals, hymn, pour, task } from './story.js'
+import {
+  rooms,
+  initial,
+  numerals,
+  hymn,
+  response,
+  change,
+  task,
+  capacity,
+  directions,
+  keys as crests,
+  seals,
+  solved,
+} from './story.js'
 import { audio, thud, tone, creak, bell } from './audio.js'
 const $ = (id) => document.getElementById(id)
 const canvas = $('world'),
@@ -36,7 +49,6 @@ let save = read(saveKey),
   elapsed = 0,
   steps = 0,
   sequence = [],
-  code = [0, 0, 0],
   version = 0
 let keys = new Set(),
   drag = null,
@@ -73,6 +85,7 @@ function update() {
 }
 function home() {
   playing = false
+  $('tools').hidden = false
   busy = false
   dismiss()
   $('menu').hidden = false
@@ -90,6 +103,8 @@ function reset() {
 function show(id, label, title, html, close = true) {
   reset()
   modal = id
+  dialog.dataset.view = id
+  if (id === 'puzzle' && s.level === 3) sequence = []
   version++
   if (document.pointerLockElement) document.exitPointerLock()
   $('close').hidden = !close
@@ -171,13 +186,26 @@ panel.oninput = (e) => {
   canvas.style.filter = `brightness(${cfg.brightness})`
   write('escapaf-options', cfg)
 }
+function collected() {
+  return seals
+    .slice(0, Math.min(5, s.level + Number(s.item)))
+    .map((v, i) => numerals[i] + ' · ' + v)
+    .join(' &nbsp; / &nbsp; ')
+}
+function sources() {
+  const r = level()
+  return (
+    (s.read ? `<details><summary>${r.clue}</summary><p>${r.text}</p>${r.extra || ''}</details>` : '') +
+    (s.found ? `<details><summary>${r.relic}</summary><p>${r.note}</p></details>` : '')
+  )
+}
 function journal() {
   const l = level()
   show(
     'journal',
     'Diario · ' + numerals[s.level],
     l.name,
-    `<p><b>${task(s)}</b></p>${s.read ? '<blockquote>' + l.text + '</blockquote>' + (l.extra || '') : '<p>Aún no has encontrado la pista de esta sala.</p>'}${l.hints
+    `<p><b>${task(s)}</b></p>${sources() || '<p>Aún no has encontrado las pistas.</p>'}${collected() ? '<p class="seals">' + collected() + '</p>' : ''}${l.hints
       .slice(0, s.hints)
       .map((t, i) => '<p><b>' + numerals[i] + ' · </b>' + t + '</p>')
       .join(
@@ -201,12 +229,14 @@ function start(fresh) {
     }
   }
   s = fresh ? initial(0) : save.state
+  // Las partidas de la primera edición conservan sala, hallazgos y llaves.
+  if (!('found' in s))
+    s = { ...initial(s.level), read: s.read, pulled: s.pulled, unlocked: s.unlocked, item: s.item }
   elapsed = fresh ? 0 : save.elapsed
   enter(fresh)
 }
 function enter(intro) {
   world.build(s)
-  code = [0, 0, 0]
   sequence = []
   target = ''
   steps = 0
@@ -250,28 +280,52 @@ function finish() {
     false,
   )
 }
+let passage
 function leave() {
   busy = true
   reset()
   creak()
   $('toast').textContent = ''
   document.exitPointerLock?.()
+  $('hud').hidden = $('tools').hidden = true
+  const p = world.cam
+  passage = { position: p.position.clone(), orientation: p.quaternion.clone(), time: 0, step: 0 }
+  $('fade').hidden = false
+}
+function traverse(dt) {
+  const shot = passage
+  shot.time += dt
+  const smooth = (x) => T.MathUtils.smoothstep(x, 0, 1)
+  const t = shot.time,
+    p = world.cam
+  world.open = smooth((t - 0.16) / 1.28)
+  // Centrarse antes de cruzar evita atravesar la jamba al usar la puerta desde un lateral.
+  const align = smooth(t / 1.26),
+    walk = smooth((t - 0.94) / 3.35)
+  p.position.copy(shot.position).lerp(new T.Vector3(0, 1.59, -world.D + 1.53), align)
+  p.position.z -= walk * 5.96
+  p.position.y += Math.sin(walk * 52) * 0.022 * Math.sin(walk * Math.PI)
+  p.quaternion.copy(shot.orientation).slerp(new T.Quaternion(), align)
+  if (walk > 0.01 && walk * 8 > shot.step) {
+    shot.step++
+    tone(91, 0.32, 0.14, 0, 36)
+  }
+  world.render(dt)
   const fade = $('fade')
-  fade.hidden = false
-  setTimeout(() => fade.classList.add('on'), 530)
-  setTimeout(() => {
-    if (s.level === 5) {
-      busy = false
-      finish()
-    } else {
-      s = initial(s.level + 1)
-      enter(true)
-    }
-    fade.classList.remove('on')
-    setTimeout(() => (fade.hidden = true), 670)
-  }, 1300)
+  if (t >= 3.44) fade.classList.add('on')
+  if (t < 4.2) return
+  busy = false
+  $('tools').hidden = false
+  if (s.level === 5) finish()
+  else {
+    s = initial(s.level + 1)
+    enter(true)
+  }
+  fade.classList.remove('on')
+  setTimeout(() => (fade.hidden = true), 670)
 }
 const actions = () => ({
+  relic: level().relic,
   clue: s.level === 0 ? 'Examinar las marcas' : level().clue,
   door: s.item ? 'Abrir la puerta' : s.level === 0 ? 'Examinar la reja' : 'Examinar la puerta',
   cord: 'Tirar de la cuerda',
@@ -291,6 +345,16 @@ function interact(id = target) {
       thud()
       notify(s.level < 2 ? 'Está cerrada con llave.' : 'El cerrojo sigue echado.')
     }
+  } else if (id === 'relic') {
+    s.found = true
+    update()
+    tone(370, 0.24, 0.1)
+    show(
+      'relic',
+      level().name,
+      level().relic,
+      `<blockquote>${level().note}</blockquote><p>Guardado en el diario</p>${main('resume', 'Volver')}`,
+    )
   } else if (id === 'clue') {
     s.read = true
     update()
@@ -313,71 +377,79 @@ function puzzle() {
   const previous = modal === 'puzzle' ? document.activeElement?.dataset.do : null
   const scroll = dialog.scrollTop
   const extra = '<p id="feedback" aria-live="polite"></p>'
-  const clue = s.read
-    ? `<details><summary>${level().clue}</summary><p>${level().text}</p>${level().extra || ''}</details>`
-    : ''
+  const opened = [...panel.querySelectorAll('details')].map((e) => e.open)
+  const clue = sources()
   const dial = (i, v) =>
     `<div class="dial">${btn('plus' + i, '＋')}<div>${v}</div>${btn('minus' + i, '−')}</div>`
   let html = ''
+  const undo = row(btn('undo', 'Deshacer'), btn('reset', 'Reiniciar'))
+  const arrange = (labels) =>
+    `<p class="slots">${labels.map((_, j) => (s.order[j] === undefined ? '◇' : labels[s.order[j]].split(' · ')[0])).join(' · ')}</p>` +
+    row(...labels.map((v, i) => (s.order.includes(i) ? '' : btn('pick' + i, v)))) +
+    undo
   switch (s.level) {
     case 0:
       html =
-        '<p>Luna &nbsp; · &nbsp; Estrella &nbsp; · &nbsp; Sol</p>' +
-        row(...code.map((v, i) => dial(i, v))) +
+        '<p>Las cuatro estancias de Elías</p>' +
+        row(...s.code.map((v, i) => dial(i, v))) +
         main('try', 'Abrir')
       break
     case 1:
       html =
-        '<p>Cada gancho lleva una inscripción.</p>' +
-        stack(
-          ...[
-            'Lobo · «Es la de la torre»',
-            'Torre · «Es la del lobo o la cruz»',
-            'Cuervo · «No es la del cuervo»',
-            'Cruz · «Es la del cuervo»',
-          ].map((t, i) => btn('pick' + i, t)),
-        )
+        '<p>Coloca las cinco llaves de izquierda a derecha.</p>' +
+        arrange(crests) +
+        main('try', 'Liberar la maestra')
       break
     case 2:
       html =
-        '<p>El norte está arriba. Cada giro avanza un cuarto de vuelta hacia la derecha.</p>' +
-        row(...s.wheels.map((v, i) => btn('turn' + i, '↑→↓←'[v], 'note'))) +
-        btn('reset', 'Restablecer') +
-        '<br>' +
-        main('try', 'Comprobar')
+        `<p>${s.moves.length} / 12 pulsaciones · Cada paso son 45°.</p>` +
+        row(
+          ...s.wheels.map((v, i) =>
+            btn(
+              'turn' + i,
+              `<span class="needle" style="transform:rotate(${v * 45}deg)">↑</span>${numerals[i]} · ${directions[v]}`,
+              'wheel',
+            ),
+          ),
+        ) +
+        '<p class="legend">Cada botón gira su aguja un paso horario. I arrastra a II. II hace retroceder a III. III arrastra a IV. IV adelanta dos pasos a I.</p>' +
+        undo +
+        main('try', 'Fijar rumbos')
       break
     case 3:
       html =
-        btn('listen', 'Escuchar') +
+        btn('listen', 'Escuchar las tres voces') +
         row(...numerals.slice(0, 4).map((t, i) => btn('note' + (i + 1), t, 'note'))) +
-        '<div id="melody">— — — — —</div>'
+        '<div id="melody">— — — &nbsp; / &nbsp; — — — &nbsp; / &nbsp; — — —</div>' +
+        row(btn('erase', 'Borrar nota'))
       break
     case 4:
       html =
+        `<p>${s.moves.length} / 11 campanadas</p>` +
         row(
           ...s.jars.map(
-            (v, i) => `<div class="jar" style="--fill:${(100 * v) / [5, 3][i]}%">${v} / ${[5, 3][i]}</div>`,
+            (v, i) =>
+              `<div class="jar" style="--fill:${(100 * v) / capacity[i]}%"><span>${'ABC'[i]}</span>${v} / ${capacity[i]}</div>`,
           ),
         ) +
-        [0, 1]
-          .map((i) =>
-            row(
-              btn('fill' + i, 'Llenar ' + [5, 3][i]),
-              btn('empty' + i, 'Vaciar ' + [5, 3][i]),
-              btn('pour' + i, i ? '3 → 5' : '5 → 3'),
-            ),
-          )
-          .join('') +
+        row(
+          ...['01', '12', '20', '10', '21', '02'].map((pair) =>
+            btn('pour' + pair, 'ABC'[pair[0]] + ' → ' + 'ABC'[pair[1]], 'pour'),
+          ),
+        ) +
+        undo +
         main('try', 'Entregar')
       break
     case 5:
       html =
-        '<p>Horas &nbsp; · &nbsp; Minutos</p>' +
+        '<p>Inserta los sellos y ajusta la hora.</p>' +
+        arrange(seals) +
         row(dial(0, s.hour), dial(1, String(s.minutes).padStart(2, '0'))) +
         main('try', 'Dar la hora')
       break
   }
   show('puzzle', level().name, level().puzzle || 'El candado', html + extra + clue)
+  panel.querySelectorAll('details').forEach((el, i) => (el.open = opened[i] || false))
   if (previous) {
     panel.querySelector('[data-do="' + previous + '"]')?.focus({ preventScroll: true })
     dialog.scrollTop = scroll
@@ -404,7 +476,7 @@ function solve() {
       'El último acorde levanta el cerrojo.',
       'La piedra se ha movido.',
       'Se oye la lluvia al otro lado.',
-    ][s.level],
+    ][s.level] + (s.level < 5 ? '  ·  Sello de ' + seals[s.level] : ''),
   )
 }
 function playNote(i) {
@@ -444,25 +516,33 @@ function handle(a) {
     $('melody').textContent = ''
     panel.querySelectorAll('button').forEach((b) => (b.disabled = true))
     hymn.forEach((v2, j) =>
-      setTimeout(() => {
-        if (version !== v) return
-        playNote(v2)
-        $('melody').textContent += numerals[v2 - 1] + ' '
-      }, j * 680),
+      setTimeout(
+        () => {
+          if (version !== v) return
+          playNote(v2)
+          $('melody').textContent += (j && j % 3 === 0 ? ' / ' : '') + numerals[v2 - 1] + ' '
+        },
+        j * 470 + Math.floor(j / 3) * 290,
+      ),
     )
-    setTimeout(() => {
-      if (version !== v) return
-      panel.querySelectorAll('button').forEach((b) => (b.disabled = false))
-      $('feedback').textContent = 'Tu turno.'
-    }, hymn.length * 680)
+    setTimeout(
+      () => {
+        if (version !== v) return
+        panel.querySelectorAll('button').forEach((b) => (b.disabled = false))
+        $('feedback').textContent = 'Tu turno.'
+      },
+      hymn.length * 470 + 580,
+    )
     return
   }
   if (a.startsWith('note')) {
     playNote(i)
     sequence.push(i)
-    $('feedback').textContent = sequence.map((j) => numerals[j - 1]).join(' · ')
-    if (sequence.length === 5) {
-      const ok = sequence.join('') === [...hymn].reverse().join('')
+    $('feedback').textContent = sequence
+      .map((j, k) => (k && k % 3 === 0 ? ' / ' : ' ') + numerals[j - 1])
+      .join('')
+    if (sequence.length === response.length) {
+      const ok = sequence.join('') === response.join('')
       sequence = []
       if (ok) solve()
       else fail('El eco se apaga. Inténtalo otra vez.')
@@ -470,38 +550,50 @@ function handle(a) {
     return
   }
   tone(186, 0.09, 0.16, 0, 92)
+  if (a === 'erase') {
+    sequence.pop()
+    $('feedback').textContent = sequence.map((j) => numerals[j - 1]).join(' · ')
+    return
+  }
   if (a === 'try') {
-    switch (s.level) {
-      case 0:
-        if (code.join('') !== '583') return fail()
-        s.unlocked = true
-        update()
-        resume()
-        creak()
-        notify('El candado se abre. Hay algo dentro.')
-        return
-      case 2:
-        if (s.wheels.join('') !== '013') return fail()
-        break
-      case 4:
-        if (s.jars[0] !== 4) return fail('El peso no es el correcto.')
-        break
-      case 5:
-        if (s.hour !== 4 || s.minutes !== 15) return fail('Las agujas tiemblan. La puerta sigue cerrada.')
-        break
+    if (!solved(s))
+      return fail(
+        [
+          'Las ruedas se bloquean.',
+          'El orden contradice las declaraciones.',
+          'Las agujas vuelven a temblar.',
+          '',
+          'El reparto no cumple el juramento.',
+          'Los sellos y la hora no concuerdan.',
+        ][s.level],
+      )
+    if (s.level === 0) {
+      s.unlocked = true
+      update()
+      resume()
+      creak()
+      notify('El candado se abre. Hay algo dentro.')
+      return
     }
     return solve()
   }
-  if (a.startsWith('pick')) {
-    return i === 2 ? solve() : fail('La llave se atasca. Prueba otra inscripción.')
-  }
-  if (a === 'reset') s.wheels = [1, 3, 2]
-  else if (a.startsWith('turn')) {
-    for (let j = i; j < Math.min(3, i + 2); j++) s.wheels[j] = (s.wheels[j] + 1) % 4
-  } else if (a.startsWith('fill')) s.jars[i] = [5, 3][i]
-  else if (a.startsWith('empty')) s.jars[i] = 0
-  else if (a.startsWith('pour')) pour(s.jars, i)
-  else if (!s.level) code[i] = (code[i] + d + 10) % 10
+  if (a === 'reset') {
+    const base = initial(s.level)
+    for (const k of ['order', 'moves', 'wheels', 'jars']) s[k] = base[k]
+  } else if (a === 'undo') {
+    if (s.level === 1 || s.level === 5) s.order.pop()
+    else if (s.moves.length) s[s.level === 2 ? 'wheels' : 'jars'] = s.moves.pop()
+  } else if (a.startsWith('pick')) s.order.push(i)
+  else if (a.startsWith('turn') || a.startsWith('pour')) {
+    const ok = s.level === 2 ? change(s, i) : change(s, Number(a.at(-2)), i)
+    if (!ok)
+      return fail(
+        s.moves.length === (s.level === 2 ? 12 : 11)
+          ? 'Límite alcanzado. Deshaz un paso o reinicia.'
+          : 'No se puede verter en esa dirección.',
+      )
+    if (s.level === 4) bell(130.81)
+  } else if (!s.level) s.code[i] = (s.code[i] + d + 10) % 10
   else if (i) s.minutes = (s.minutes + 5 * d + 60) % 60
   else s.hour = ((s.hour - 1 + d + 12) % 12) + 1
   update()
@@ -595,8 +687,7 @@ function loop(t) {
   tick = t
   if (!playing || dialog.open) return
   if (busy) {
-    world.open = Math.min(1, world.open + dt * 1.6)
-    world.render(dt)
+    traverse(dt)
     return
   }
   elapsed += dt

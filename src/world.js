@@ -1,45 +1,43 @@
+import { furnish, parchment } from './objects.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { brocade, lancet, glass, scratches, clock, haze } from './art.js'
+import { Optics } from './optics.js'
+import { mason } from './gallery.js'
+import {
+  stone,
+  block,
+  floor,
+  wood,
+  oak,
+  slate,
+  gold,
+  iron,
+  brass,
+  studio,
+  soot,
+  skyline,
+} from './surfaces.js'
+import { brocade, glass, scratches, clock, haze } from './art.js'
 const pi = Math.PI,
   V = T.Vector3,
   rand = Math.random
-const loader = new T.TextureLoader()
+const environment = studio()
 const materials = new Map()
 function mat(color) {
   if (color.isMaterial) return color
   if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.72 }))
   return materials.get(color)
 }
-function texture(id, color, roughness = 0.82) {
-  const load = (t) => {
-    let m = loader.load(import.meta.env.BASE_URL + id + '-' + t + '.jpg')
-    m.wrapS = m.wrapT = T.RepeatWrapping
-    m.anisotropy = 4
-    return m
-  }
-  let map = load('Diffuse')
-  map.colorSpace = T.SRGBColorSpace
-  return new T.MeshStandardMaterial({ map, color, normalMap: load('nor_gl'), roughness })
-}
-const stone = texture('stone_brick_wall_001', 0xb7afb0),
-  block = texture('medieval_blocks_03', 0x97959b),
-  floor = texture('stone_floor', 0x928986, 0.45),
-  wood = texture('wood_planks', 0x895440),
-  oak = texture('wood_planks', 0x42281f)
-const gold = new T.MeshStandardMaterial({ color: 0xc49149, roughness: 0.32, metalness: 0.48 }),
-  iron = 0x242126,
-  slate = texture('medieval_blocks_03', 0x5a5960),
-  red = 0x561722,
+const red = 0x561722,
   black = 0x0b090f
 const light = (color, map) => new T.MeshBasicMaterial({ color, map: map || null, transparent: !!map })
 const glow = haze(),
   roses = [glass(false), glass(true)],
   chalk = light(0xdfc9a8, scratches()),
   dial = light(0xcbb68c, clock())
-const flameMat = light(0xffedb5),
+const flameMat = light(new T.Color(6, 3.54, 1.63)),
   page = 0xebcd96
-const stained = light(0xffffff, lancet())
+
 const banners = ['#711b22', '#182d42'].map(
   (color) => new T.MeshStandardMaterial({ map: brocade(color, true), alphaTest: 0.5, side: T.DoubleSide }),
 )
@@ -47,10 +45,14 @@ const carpet = new T.MeshStandardMaterial({ map: brocade('#572129', false), roug
 export class World {
   constructor(canvas) {
     this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = T.PCFShadowMap
     this.quality = 1
     this.frames = 0
     this.total = 0
     this.cam = new T.PerspectiveCamera(68, 1, 0.045, 65)
+    this.fx = new Optics(this.renderer, this.cam)
+    this.fx.wetStone(floor)
     this.resize()
   }
   resize() {
@@ -62,12 +64,14 @@ export class World {
     cam.aspect = innerWidth / innerHeight
     cam.fov = cam.aspect < 1 ? 79 : 68
     cam.updateProjectionMatrix()
+    this.fx.resize()
   }
   build(s) {
     if (this.scene) {
       const removed = new Set()
       this.scene.traverse((o) => {
         o.geometry?.dispose()
+        o.shadow?.dispose()
         if (o.material?.userData.local) removed.add(o.material)
       })
       removed.forEach((m) => {
@@ -88,8 +92,10 @@ export class World {
     this.time = 0
     this.open = 0
     this.shock = 0
+    scene.environment = environment
+    scene.environmentIntensity = 0.46
     scene.background = new T.Color(0x0b121a)
-    scene.fog = new T.FogExp2(n === 4 ? 0x12221f : 0x101c2a, n === 3 ? 0.048 : 0.063)
+    scene.fog = new T.FogExp2(n === 4 ? 0x132520 : 0x10212a, n === 3 ? 0.057 : 0.073)
     function add(p, o, x, y, z) {
       p.add(o)
       o.position.set(x, y, z)
@@ -183,6 +189,30 @@ export class World {
       walls.push([x - w / 2 - 0.28, x + w / 2 + 0.28, z - d / 2 - 0.28, z + d / 2 + 0.28])
       pool(scene, x, 0.012, z, w * 2.35, d * 2.4, 0, 0.92)
     }
+    const api = {
+      mark,
+      scene,
+      group,
+      box,
+      mesh,
+      cyl,
+      ring,
+      beam,
+      ball,
+      flat,
+      sprite,
+      arch,
+      pillar,
+      local,
+      ticks,
+      candles,
+      lamp,
+      solid,
+      pool,
+      chain,
+    }
+    const decor = mason(api)
+    const { portal, passage, stained } = decor
     function mark(p, id, x, y, z, r = 0.43) {
       const g = group(p, x, y, z)
       spots.push({ id, g, r, pos: new V() })
@@ -201,11 +231,26 @@ export class World {
         let h = 0.13 + rand() * 0.28,
           u = x + ((i % 3) - 1) * 0.134,
           v = z + Math.floor(i / 3) * 0.17 + rand() * 0.07
-        cyl(p, 0xe7be87, u, y + h / 2, v, 0.042, h, 0.05, 9)
+        cyl(p, 0xb49261, u, y + h / 2, v, 0.04, h, 0.047, 13)
+        for (let j = 0; j < 5; j++) {
+          const a = j * 2.4,
+            drip = 0.008 + rand() * 0.05
+          ball(
+            p,
+            0xd4b68a,
+            u + Math.sin(a) * 0.04,
+            y + h - drip,
+            v + Math.cos(a) * 0.04,
+            0.01,
+            drip + 0.002,
+            0.011,
+          )
+        }
+        ball(p, 0x966d42, u, y + 0.006, v, 0.061, 0.008, 0.063)
         cyl(p, iron, u, y + h, v, 0.008, 0.06)
         let f = ball(p, flameMat, u, y + h + 0.064, v, 0.024, 0.062, 0.024)
         f.userData.dynamic = true
-        sprite(p, u, y + h + 0.06, v, 0.85, 0xff8426, 0.8)
+        sprite(p, u, y + h + 0.06, v, 0.66, 0xff8426, 0.44)
         sprite(p, u, y + h + 0.05, v, 0.23, 0xffdc6a, 1)
         ticks.push((t) => {
           f.rotation.z = Math.sin(t * 10 + u * 7) * 0.21
@@ -317,8 +362,8 @@ export class World {
         let a = group(g, i * 0.19, 0.07, 0)
         a.rotation.z = 0.12 * i
         box(a, page, 0, 0, 0, 0.38, 0.06, 0.5)
-        for (let j = 0; j < 12; j++)
-          box(a, 0x56372b, 0, 0.033, j * 0.032 - 0.18, 0.22 + rand() * 0.08, 0.003, 0.009)
+        flat(a, parchment, 0, 0.032, 0, 0.376, 0.498).rotation.x = -pi / 2
+        for (let j = 0; j < 4; j++) box(a, 0xa27d56, 0, 0.017 - j * 0.013, 0, 0.379, 0.002, 0.501)
       }
       box(g, red, 0, 0.105, 0.15, 0.035, 0.01, 0.34)
       mark(g, 'clue', 0, 0.17, 0, 0.59)
@@ -353,21 +398,56 @@ export class World {
       })
       mark(p, 'lock', x, y + 0.36, z + 0.18, 0.59)
     }
-    scene.add(new T.HemisphereLight(0xb6d4fd, 0xa18b92, n === 4 ? 0.44 : 0.64))
-    const lantern = add(scene, new T.PointLight(0xffdaac, 4.2, 5.8, 1.6), 0, 1, 0)
+    scene.add(new T.HemisphereLight(0xa6c8ed, 0x99827e, n === 4 ? 0.19 : 0.25))
+    const moon = add(
+      scene,
+      new T.SpotLight(0x9bd6ff, n === 3 ? 94 : 49, 2.4 * W, 1.09, 0.67, 1.75),
+      W - 0.61,
+      H * 0.72,
+      -D * 0.47,
+    )
+    moon.target.position.set(-W * 0.49, 0.3, 0.62)
+    scene.add(moon.target)
+    moon.castShadow = true
+    moon.shadow.mapSize.set(1024, 1024)
+    moon.shadow.bias = -0.00027
+    moon.shadow.normalBias = 0.021
+    moon.shadow.camera.near = 0.23
+    moon.shadow.autoUpdate = false
+    moon.shadow.needsUpdate = true
+    const lantern = add(scene, new T.PointLight(0xffce97, 2.45, 5.1, 1.55), 0, 1, 0)
     ticks.push(() => {
       lantern.position.copy(this.cam.position)
       lantern.position.y -= 0.3
     })
-    box(scene, floor, 0, -0.1, 0, W * 2, 0.2, D * 2)
+    this.floor = flat(scene, floor, 0, 0, -5.7, 2 * W, 2 * D + 11.4)
+    this.floor.rotation.x = -pi / 2
+    this.floor.userData.dynamic = true
+    const uv = this.floor.geometry.attributes.uv
+    for (let j = 0; j < 4; j++) uv.setXY(j, uv.getX(j) * W * 0.73, uv.getY(j) * (2 * D + 11.4) * 0.36)
     box(scene, stone, 0, H + 0.05, 0, W * 2, 0.1, D * 2)
     for (let i = 0; i < 4; i++) {
       let w = i % 2 ? D : W,
         d = i % 2 ? W : D
       const wall = group(scene, [0, -W, 0, W][i], 0, [-D, 0, D, 0][i], (i * pi) / 2)
-      box(wall, n === 0 || n === 4 ? stone : block, 0, H / 2, -0.12, w * 2, H, 0.24)
-      for (const h of [0.12, 0.33, H - 0.35])
-        box(wall, slate, 0, h, 0.05, w * 2, h === 0.12 ? 0.24 : 0.078, 0.18)
+      const masonry = n === 0 || n === 4 ? stone : block
+      if (i === 0) {
+        for (let side of [-1, 1]) {
+          const span = w - 0.96
+          box(wall, masonry, side * (0.96 + span * 0.5), H * 0.5, -0.12, span, H, 0.24)
+        }
+        box(wall, masonry, 0, (H + 2.55) / 2, -0.12, 1.92, H - 2.55, 0.24)
+      } else box(wall, masonry, 0, H / 2, -0.12, w * 2, H, 0.24)
+      for (let side of [-1, 1]) {
+        const gap = i === 0 ? 0.955 : 0,
+          span = w - gap,
+          x = side * (gap + span * 0.5)
+        for (const h of [0.12, 0.33, H - 0.35])
+          box(wall, slate, x, h, 0.05, span, h === 0.12 ? 0.24 : 0.078, 0.18)
+        flat(wall, soot, x, 1.23, 0.006, span, 2.46)
+        const stain = flat(wall, soot, x, H - 1.6, 0.005, span, 3.2)
+        stain.rotation.z = pi
+      }
       pool(wall, 0, 0.01, 0, w * 3.5, 2, 0, 0.95)
       if (n === 1 || n === 2) {
         const gap = i === 0 ? 1.06 : 0
@@ -400,27 +480,15 @@ export class World {
     }
     arch(front, 0, 2.38, 0.14, 1.14, 1.48, slate, 0.15)
     arch(front, 0, 2.38, 0.19, 1, 1.28, gold, 0.034)
-    box(front, black, 0, 1.29, 0.015, 1.95, 2.58, 0.04)
-    const door = group(front, -0.93, 0, 0.12, 0, true)
-    if (n !== 0) box(door, oak, 0.93, 1.28, 0, 1.86, 2.56, 0.09)
-    for (let j = 0; j <= (n === 0 ? 10 : 4); j++) {
-      const x = (n === 0 ? 0.186 : 0.465) * j
-      cyl(door, iron, x, 1.28, 0.052, 0.034, 2.56)
-      for (const y of [0.23, 1.23, 2.32]) {
-        ball(door, gold, x, y, 0.113, 0.037)
-        if (!j) box(door, iron, 0.93, y, 0.061, 1.9, 0.13, 0.08)
-      }
-    }
-    box(door, gold, 1.61, 1.18, 0.137, 0.24, 0.35, 0.055)
-    ring(door, iron, 1.61, 1.12, 0.21, 0.091, 0.021)
-    ball(door, black, 1.61, 1.21, 0.17, 0.036)
+    passage(D, n)
+    const door = portal(front, n)
     mark(front, 'door', 0, 1.36, 0.41, 1.07)
     if (n === 3) {
       for (let sign of [-1, 1])
         for (let j of [0, 1, 2]) {
           let x = sign * (1.93 + j * 0.98),
             length = 5.9 - j * 0.68
-          flat(front, stained, x, 1.55 + length / 2, 0.055, 0.86, length)
+          stained(front, x, 1.55 + length / 2, 0.055, 0.86, length, sign > 0 ? j : 2 - j)
           arch(front, x, 0.8 + length, 0.12, 0.48, 0.92, slate, 0.06)
         }
       lamp(front, 0, 4, 0.93, 0xe54432, 18, 6)
@@ -438,9 +506,9 @@ export class World {
       for (let sign of [-1, 1]) banner(sign * 2.45, -D + 0.23, H - 0.62, 3.2, n === 1 ? 0 : 1)
     if (n === 0 || n === 5) windowAt(front, 0, 2.98, 0.08, 0.355, true)
     ticks.push(() => {
-      door.rotation.y = -this.open * 1.38
+      door.rotation.y = this.open * 1.64
     })
-    if (n > 0 && n !== 5)
+    if (n === 2 || n === 3)
       windowAt(front, 0, H * 0.78, 0.075, Math.min((H - 4.1) * 0.41, 1.55), n === 3 || n === 4)
     for (let side of [-1, 1]) {
       const wall = group(scene, side * (W - 0.055), 0, 0, (-side * pi) / 2)
@@ -449,18 +517,31 @@ export class World {
         const x = j * D * 0.52,
           y = n === 0 ? 2.45 : H * 0.56,
           r = n === 0 ? 0.67 : 1.08
-        if (n !== 2) windowAt(wall, x, y, 0.05, r, n === 4 || (n === 1 && j === -1))
-        if (n === 3) for (let u of [-0.79, 0, 0.79]) flat(wall, stained, x + u, 2.61, 0.045, 0.65, 2.32)
+        if (n === 1 || n === 4) stained(wall, x, y, 0.048, 1.21, 2.89, n === 4 ? 1 : j === 1 ? 2 : 0)
+        else if (n === 5 || n === 0) {
+          const win = flat(wall, skyline, x, y, 0.05, r * 2.36, r * 2.54)
+          const uv = win.geometry.attributes.uv
+          for (let k = 0; k < 4; k++) uv.setX(k, (j === 1 ? 0.44 : 0.12) + uv.getX(k) * 0.47)
+          for (let sign of [-1, 1]) {
+            box(wall, slate, x + sign * r * 1.18, y, 0.108, 0.142, 2.56 * r, 0.198)
+            box(wall, slate, x, y + sign * r * 1.27, 0.108, 2.55 * r, 0.134, 0.185)
+          }
+          for (let k of [-1, 1]) box(wall, iron, x, y + k * 0.61 * r, 0.146, r * 2.36, 0.046, 0.054)
+          if (n === 5) for (let k of [-1, 0, 1]) cyl(wall, iron, x + k * 0.652, y, 0.165, 0.029, 2.55 * r)
+        } else if (n === 3) windowAt(wall, x, y, 0.05, r, j === -1)
+        if (n === 3)
+          for (let u of [-0.79, 0, 0.79]) stained(wall, x + u, 2.61, 0.045, 0.65, 2.32, Math.sign(u) + 1)
         if (n === 0) {
           for (let z = -2; z < 3; z++) cyl(wall, iron, x + z * 0.245, y, 0.14, 0.027, 1.56)
         }
         if (side === 1) {
           if (n !== 2 && n !== 4) shaft(wall, x, y, r)
-          pool(wall, x, 0.016, W * 0.83, r * 2.4, W * 2, 0x71a4e8, 0.23, roses[0])
+          if (n !== 2) pool(wall, x, 0.016, W * 0.83, r * 2.4, W * 2, 0x71a4e8, 0.09, roses[0])
           lamp(wall, x, y, 1, 0x69aeff, 17, 7)
         }
       }
     }
+    const props = furnish(api, decor, s, D, W, H)
     if (n === 0) {
       const left = group(scene, -W + 0.025, 0, 0, pi / 2)
       flat(left, chalk, 0, 1.67, 0.016, 4.44, 2.22)
@@ -468,9 +549,10 @@ export class World {
       const u = 2.06
       box(left, black, u, 1.01, 0.03, 1.02, 0.92, 0.07)
       const drawer = group(left, u, 0.61, 0.12, 0, true)
-      box(drawer, stone, 0, 0.34, 0, 1, 0.8, 0.24)
+      const brick = box(drawer, stone, 0, 0.34, 0, 1, 0.8, 0.24)
+      brick.userData.dynamic = true
       ticks.push(() => {
-        drawer.children[0].position.y += ((s.pulled ? -0.19 : 0.34) - drawer.children[0].position.y) * 0.13
+        brick.position.y += ((s.pulled ? -0.19 : 0.34) - brick.position.y) * 0.13
       })
       box(drawer, wood, 0, 0.04, -0.49, 1, 0.09, 0.84)
       casket(drawer, 0, 0.09, -0.5)
@@ -487,13 +569,8 @@ export class World {
       solid(-W + 0.52, -u, 1, 1)
       candles(scene, -W + 0.48, 0, -0.48, 6)
       lamp(scene, -W + 0.85, 0.86, -0.4, 0xff983e, 6, 4)
-      const bed = group(scene, W - 0.89, 0, 1.33)
       solid(W - 0.89, 1.33, 1.25, 2.52)
-      box(bed, oak, 0, 0.36, 0, 1.28, 0.18, 2.54)
-      for (let i of [-1, 1]) for (let j of [-1, 1]) cyl(bed, wood, i * 0.59, 0.28, j * 1.18, 0.073, 0.56)
-      box(bed, 0x81725e, 0, 0.52, 0, 1.16, 0.19, 2.44)
-      ball(bed, 0x857e74, 0, 0.66, 0.87, 0.49, 0.13, 0.32)
-      for (let i = 0; i < 230; i++) {
+      for (let i = 0; i < 124; i++) {
         let a = rand() * 4 - 2,
           b = rand() * 5 - 2
         box(scene, 0x87744b, a, 0.019, b, 0.21 * rand() + 0.06, 0.006, 0.009).rotation.y = rand() * pi
@@ -503,12 +580,14 @@ export class World {
     } else {
       const side = n === 2 || n === 4 ? -1 : 1
       const desk = table(side * (-W + 1.36), n === 3 ? 2.65 : 1.22, (side * pi) / 2, 2.35, 1.1)
+      props.desk(desk)
       book(desk, 0, 1.076, 0.05)
       candles(desk, -0.83, 1, 0.03, 4)
       lamp(desk, -0.66, 1.58, 0.08, 0xffa442, 6, 4.8)
       for (let i = 0; i < 3; i++)
         box(desk, i === 1 ? red : oak, 0.81, 1.05 + i * 0.1, 0, 0.43, 0.09, 0.54).rotation.y = i * 0.16
       const station = table(side * (W - 1.42), -0.8, (-side * pi) / 2, 2.54, 1.15)
+      props.mechanism(station)
       mark(station, 'puzzle', 0, 1.56, 0.12, 0.92)
       candles(station, -0.98, 1, 0)
       candles(station, 0.98, 1, 0)
@@ -521,15 +600,15 @@ export class World {
       }
       if (n === 1) {
         box(station, oak, 0, 1.57, -0.27, 1.87, 1.28, 0.1)
-        for (let i = 0; i < 4; i++) {
-          const x = i * 0.42 - 0.63
-          box(station, wood, x, 1.61, -0.2, 0.39, 1, 0.047)
+        for (let i = 0; i < 5; i++) {
+          const x = (i - 2) * 0.36
+          box(station, wood, x, 1.61, -0.2, 0.332, 1, 0.047)
           ball(station, gold, x, 1.93, -0.1, 0.041)
           const k = key(station, x, 1.86, -0.09)
           k.userData.dynamic = true
           ticks.push((t) => {
             k.rotation.z = 0.07 * Math.sin(t * 2 + i)
-            k.visible = !s.item || i !== 2
+            k.visible = !s.item || i !== 4
           })
         }
         for (let j = 0; j < 4; j++) {
@@ -567,13 +646,14 @@ export class World {
             }
           }
         box(station, oak, 0, 1.52, -0.22, 1.92, 1.12, 0.15)
-        for (let j = 0; j < 3; j++) {
-          const x = (j - 1) * 0.59
-          ring(station, gold, x, 1.59, 0, 0.26, 0.02)
+        for (let j = 0; j < 4; j++) {
+          const x = (j - 1.5) * 0.454
+          props.instrument(station, x, 1.59, -0.085, 0.211)
+          ring(station, gold, x, 1.59, -0.056, 0.207, 0.012)
           const b = group(station, x, 1.59, 0, 0, true)
-          box(b, gold, 0, 0.108, 0, 0.035, 0.23, 0.043)
-          ball(b, flameMat, 0, 0.211, 0, 0.03)
-          ticks.push(() => (b.rotation.z = (-s.wheels[j] * pi) / 2))
+          box(b, gold, 0, 0.083, 0, 0.029, 0.162, 0.043)
+          ball(b, flameMat, 0, 0.154, 0, 0.021)
+          ticks.push(() => (b.rotation.z = (-s.wheels[j] * pi) / 4))
         }
       }
       if (n === 3) {
@@ -604,16 +684,6 @@ export class World {
         }
       }
       if (n === 4) {
-        for (let j = 0; j < 2; j++) {
-          let x = j * 0.8 - 0.4
-          cyl(station, slate, x, 1.38, 0, 0.29, 0.72, 0.22)
-          for (let sign of [-1, 1]) ring(station, gold, x + sign * 0.264, 1.55, 0, 0.109, 0.024)
-          for (let h of [1.12, 1.24, 1.61]) cyl(station, gold, x, h, 0, 0.225 + (h - 1) * 0.1, 0.029)
-          cyl(station, gold, x, 1.73, 0, 0.308, 0.065)
-          let water = cyl(station, local(light(0x64ced5)), x, 1.76, 0, 0.25, 0.02)
-          water.userData.dynamic = true
-          ticks.push(() => (water.visible = s.jars[j] > 0))
-        }
         for (let i of [-1, 1])
           for (let j of [-1, 1]) {
             let x = i * 2.11,
@@ -631,9 +701,26 @@ export class World {
       if (n === 5) {
         flat(front, dial, 0, 5.54, 0.14, 3.64, 3.64)
         ring(front, gold, 0, 5.54, 0.16, 1.82, 0.086)
+        ring(front, iron, 0, 5.54, 0.18, 1.065, 0.029)
+        ball(front, brass, 0, 5.54, 0.328, 0.137)
+        for (let j = 0; j < 60; j++) {
+          const a = (j * pi) / 30
+          ball(
+            front,
+            j % 5 === 0 ? gold : brass,
+            1.82 * Math.sin(a),
+            5.54 + 1.82 * Math.cos(a),
+            0.25,
+            j % 5 === 0 ? 0.046 : 0.024,
+          )
+        }
+        lamp(front, -1.7, 5.43, 1.12, 0xffac5e, 10, 5.3)
         for (let j = 0; j < 2; j++) {
           const hand = group(front, 0, 5.54, 0.22 + j * 0.04, 0, true)
-          box(hand, iron, 0, 0.5 + j * 0.19, 0, 0.084, 1.25 + j * 0.38, 0.05)
+          box(hand, iron, 0, 0.402 + j * 0.18, 0, 0.064, 1.35 + j * 0.36, 0.05)
+          ring(hand, iron, 0, 0.956 + j * 0.365, 0, 0.084, 0.026)
+          ring(hand, iron, 0, -0.262, 0, 0.072, 0.022)
+          cyl(hand, iron, 0, 1.123 + j * 0.36, 0, 0, 0.242, 0.079, 6)
           ticks.push(
             () => (hand.rotation.z = -pi * 2 * (j ? s.minutes / 60 : (s.hour + s.minutes / 60) / 12)),
           )
@@ -700,23 +787,37 @@ export class World {
     })
     // Agrupa la arquitectura estática por material y conserva las partes móviles.
     scene.updateMatrixWorld(true)
-    const batches = new Map()
-    function batch(o) {
-      if (o.userData.dynamic) return
-      if (o.isMesh && !o.material.transparent) {
-        let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry
-        g.applyMatrix4(o.matrixWorld)
-        if (!batches.has(o.material)) batches.set(o.material, [])
-        batches.get(o.material).push(g)
-        o.removeFromParent()
-        o.geometry.dispose()
-      } else for (const c of [...o.children]) batch(c)
+    function combine(root, shadow) {
+      const transform = new T.Matrix4().copy(root.matrixWorld).invert()
+      const batches = new Map()
+      function batch(o) {
+        if (o.userData.dynamic) return
+        if (o.isMesh && !o.material.transparent) {
+          let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry
+          g.applyMatrix4(o.matrixWorld).applyMatrix4(transform)
+          if (!batches.has(o.material)) batches.set(o.material, [])
+          batches.get(o.material).push(g)
+          o.removeFromParent()
+          o.geometry.dispose()
+        } else for (const c of [...o.children]) batch(c)
+      }
+      for (const node of [...root.children]) batch(node)
+      for (const [m, list] of batches) {
+        const batchMesh = new T.Mesh(mergeGeometries(list), m)
+        batchMesh.castShadow = shadow && m.isMeshStandardMaterial === true
+        batchMesh.receiveShadow = m.isMeshStandardMaterial === true
+        root.add(batchMesh)
+        list.forEach((g) => g.dispose())
+      }
     }
-    batch(scene)
-    for (const [m, list] of batches) {
-      scene.add(new T.Mesh(mergeGeometries(list), m))
-      list.forEach((g) => g.dispose())
-    }
+    // Las piezas articuladas conservan cada una su pivote y comparten una llamada de dibujo por material.
+    const moving = []
+    scene.traverse((o) => {
+      if (o.isGroup && o.userData.dynamic && (o === door || o.children.length > 3)) moving.push(o)
+    })
+    moving.forEach((o) => combine(o, false))
+    combine(scene, true)
+    this.floor.receiveShadow = true
     this.cam.position.set(0, 1.59, n === 0 ? 1.92 : D * 0.67)
     this.cam.rotation.set(n === 5 ? 0.15 : n === 3 ? 0.116 : -0.095, n === 0 ? 0.89 : 0, 0, 'YXZ')
   }
@@ -734,7 +835,7 @@ export class World {
   render(dt) {
     if (dt > 0) {
       this.total += dt
-      if (++this.frames === 90) {
+      if (++this.frames === 60) {
         const avg = this.total / this.frames
         const q = avg > 0.042 ? Math.max(0.66, this.quality - 0.17) : this.quality
         if (q !== this.quality) {
@@ -747,6 +848,6 @@ export class World {
     this.time += dt
     if (this.shock > 0) this.shock = Math.max(0, this.shock - dt)
     for (const f of this.ticks) f(this.time)
-    this.renderer.render(this.scene, this.cam)
+    this.fx.render(this.scene, this.floor, this.quality)
   }
 }

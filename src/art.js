@@ -126,11 +126,10 @@ export function scratches() {
     text('el hilo', 72, 404, 58)
     text('NO DUERMAS', 940, 282, 48)
     text('Elías', 1720, 850, 53)
-    ;['LUNA', 'ESTRELLA', 'SOL'].forEach((s, i) => {
-      const x = 315 + 455 * i
+    ;['SOL', 'LUNA', 'CRUZ', 'ESTRELLA'].forEach((s, i) => {
+      const x = 245 + 372 * i
       text(s, x, 495, 54)
-      tally(x, 536, [7, 9, 6][i])
-      text('− ' + [2, 1, 3][i], x + 240, 599, 68)
+      tally(x, 536, [6, 7, 10, 9][i])
     })
     for (const [x, y, a] of [
       [85, 530, 1.1],
@@ -159,12 +158,44 @@ export function scratches() {
 export function clock() {
   return paint(512, 512, (c) => {
     c.translate(256, 256)
-    c.fillStyle = '#ecd2a2'
+    const ivory = c.createRadialGradient(0, 0, 45, 0, 0, 254)
+    ivory.addColorStop(0, '#805734')
+    ivory.addColorStop(0.51, '#f2ce86')
+    ivory.addColorStop(0.79, '#d7aa69')
+    ivory.addColorStop(1, '#563524')
+    c.fillStyle = ivory
     c.strokeStyle = '#46271a'
     c.lineWidth = 5
     circle(c, 0, 0, 249)
     circle(c, 0, 0, 223)
     circle(c, 0, 0, 157)
+    c.lineWidth = 2
+    c.strokeStyle = '#bd8543'
+    c.fillStyle = '#192330'
+    circle(c, 0, 0, 150)
+    for (let i = 0; i < 24; i++) {
+      c.rotate(Math.PI / 12)
+      c.beginPath()
+      c.moveTo(-13, -47)
+      c.lineTo(0, i % 2 ? -104 : -136)
+      c.lineTo(13, -47)
+      c.stroke()
+      c.fillStyle = '#eccb85'
+      circle(c, 0, -140, 2)
+    }
+    c.fillStyle = '#b78438'
+    circle(c, 0, 0, 47)
+    c.fillStyle = '#30211c'
+    circle(c, 0, 0, 33)
+    for (let i = 0; i < 48000; i++) {
+      const x = Math.random() * 492 - 246,
+        y = Math.random() * 492 - 246
+      if (Math.hypot(x, y) < 246) {
+        c.fillStyle = Math.random() > 0.5 ? '#15121132' : '#ffce821a'
+        c.fillRect(x, y, Math.random() * 3, 1)
+      }
+    }
+    c.strokeStyle = '#401f0b'
     c.fillStyle = '#351d16'
     c.textAlign = 'center'
     c.font = 'bold 40px Georgia'
@@ -273,46 +304,5 @@ export function brocade(color, flag) {
         c.fillRect(x, h - d, 1, d)
       }
     }
-  })
-}
-export function lancet() {
-  return paint(256, 1024, (c, w, h) => {
-    c.beginPath()
-    c.moveTo(0, h)
-    c.lineTo(0, 250)
-    c.quadraticCurveTo(0, 100, 128, 0)
-    c.quadraticCurveTo(w, 100, w, 250)
-    c.lineTo(w, h)
-    c.clip()
-    c.fillStyle = '#141d32'
-    c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 10; i++)
-      for (let j = 0; j < 32; j++) {
-        c.save()
-        c.translate(i * 32 + 16, j * 32)
-        c.rotate(Math.PI / 4)
-        c.fillStyle = ['#427db1', '#1c376d', '#e3b989', '#962e3a', '#9ccdf9'][Math.floor(Math.random() * 5)]
-        c.fillRect(-10, -10, 20, 20)
-        c.restore()
-      }
-    c.lineWidth = 9
-    c.strokeStyle = '#191626'
-    for (let y of [265, 480, 810]) {
-      c.fillStyle = '#d5ad5c'
-      circle(c, 128, y, 93)
-      c.fillStyle = '#224471'
-      circle(c, 128, y, 76)
-      c.save()
-      c.translate(128, y)
-      for (let j = 0; j < 8; j++) {
-        c.rotate(Math.PI / 4)
-        c.fillStyle = '#cc4960'
-        circle(c, 0, 48, 20)
-      }
-      c.fillStyle = '#fff5ca'
-      circle(c, 0, 0, 27)
-      c.restore()
-    }
-    for (let x of [18, 238]) stroke(c, x, 0, x, h)
   })
 }

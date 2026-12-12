@@ -13,9 +13,13 @@ p.on('pageerror', (e) => {
   console.log('Error', e)
 })
 p.on('console', (e) => {
-  if (e.type() === 'error') console.log(e.text().slice(0, 600))
+  if (e.type() === 'error') {
+    const msg = e.text().slice(0, 600)
+    console.log(msg)
+    if (msg.includes('THREE.WebGL')) errors.push(msg)
+  }
 })
-const shot = async (n) => p.screenshot({ path: 'captures/' + n + '.jpg' })
+const shot = async (n) => p.screenshot({ path: 'captures/' + n + '.jpg', animations: 'disabled' })
 const click = (selector) => p.locator(selector).click({ timeout: 8000 })
 const act = (a) => click('[data-do="' + a + '"]')
 const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('escapaf-v1')))
@@ -104,6 +108,20 @@ try {
     await act('begin')
     await wait(3)
     assert.equal((await saved()).state.level, n)
+    const clues = [
+      [1.83, 0.74, 0.61],
+      [-1.56, 1.08, -2],
+      [0, 1.29, D - 0.425],
+      [-1.56, 1.97, -D + 0.36],
+      [-2.27, 1.134, 3.03],
+      [0, 1.29, D - 0.5],
+    ]
+    if (n === 1 || n === 3) await go(0, n === 1 ? -0.7 : -D + 1.9)
+    if (n === 4) await go(-0.72, 3.34)
+    await use(...clues[n], 'E  ·')
+    await act('resume')
+    assert.ok((await saved()).state.found)
+    await go(0, n === 0 ? 1.92 : D * 0.67)
     if (!n) {
       await p.keyboard.press('j')
       await many('hint', 'resume')
@@ -114,20 +132,29 @@ try {
       await use(-2.65, 1.36, -2.06, 'cuerda')
       await wait(16)
       await use(-2.16, 1.06, -2.06, 'candado')
+      await shot('candado')
       await act('try')
       assert.ok(await p.textContent('#feedback'))
       await many(
-        'plus0',
-        'plus0',
-        'plus0',
-        'plus0',
-        'plus0',
-        'minus1',
-        'minus1',
-        'plus2',
-        'plus2',
-        'plus2',
-        'try',
+        ...[
+          'plus0',
+          'plus0',
+          'plus0',
+          'plus0',
+          'minus1',
+          'minus1',
+          'minus1',
+          'minus1',
+          'minus1',
+          'plus2',
+          'plus2',
+          'plus2',
+          'minus3',
+          'minus3',
+          'minus3',
+          'minus3',
+          'try',
+        ],
       )
       await wait(10)
       await shot('key')
@@ -142,15 +169,54 @@ try {
       await go(0, desk)
       await go(side * 1.43, -0.8)
       await use(side * (W - 1.54), 1.56, -0.8, 'E  ·')
-      if (n === 1) await many('pick0', 'pick2')
-      if (n === 2) await many('turn0', 'turn0', 'turn0', 'turn1', 'turn1', 'turn1', 'turn2', 'turn2', 'try')
+      await shot('acertijo' + n)
+      if (n === 1) await many('pick0', 'pick2', 'pick4', 'pick3', 'pick1', 'try')
+      if (n === 2) await many('turn1', 'undo', 'turn2', 'reset')
+      if (n === 2)
+        await many(
+          'turn0',
+          'turn0',
+          'turn0',
+          'turn1',
+          'turn1',
+          'turn1',
+          'turn1',
+          'turn2',
+          'turn2',
+          'turn3',
+          'turn3',
+          'turn3',
+          'try',
+        )
       if (n === 3) {
         await act('listen')
-        await p.waitForTimeout(3600)
-        await many('note2', 'note4', 'note2', 'note1', 'note3')
+        await p.waitForTimeout(5100)
+        await many(...[3, 4, 2, 4, 1, 3, 1, 3, 4].map((i) => 'note' + i))
       }
-      if (n === 4) await many('fill0', 'pour0', 'empty1', 'pour0', 'fill0', 'pour0', 'try')
-      if (n === 5) await many('plus0', 'plus0', 'plus0', 'plus0', 'plus1', 'plus1', 'plus1', 'try')
+      if (n === 4) await many('pour01', 'undo')
+      if (n === 4)
+        await many(
+          ...['01', '12', '20', '12', '01', '12', '20', '12', '01', '12', '20'].map((v) => 'pour' + v),
+          'try',
+        )
+      if (n === 5)
+        await many(
+          'pick2',
+          'pick0',
+          'pick4',
+          'pick1',
+          'pick3',
+          'plus0',
+          'plus0',
+          'plus0',
+          'plus0',
+          'plus1',
+          'plus1',
+          'plus1',
+          'plus1',
+          'plus1',
+          'try',
+        )
       await go(0, -0.8)
     }
     assert.ok((await saved()).state.item)
@@ -166,7 +232,10 @@ try {
     }
     await go(0, -D + 1.9)
     await use(0, 1.36, -D + 0.53, 'Abrir')
-    await p.waitForTimeout(1900)
+    await wait(22)
+    assert.ok(await p.isHidden('#hud'))
+    await shot('passage' + n)
+    await p.locator('#dialog[open]').waitFor({ timeout: 30000 })
   }
   await p.getByText('Has escapado').waitFor({ timeout: 10000 })
   assert.equal(await saved(), null)
