@@ -1,0 +1,77 @@
+{
+  "name": "escapaf",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "pedrogomez.dev/proyectos/EscapAF",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "pedrogomez.dev/proyectos/EscapAF/*",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "pedrogomez.dev/proyectos/escapaf",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "pedrogomez.dev/proyectos/escapaf/*",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "pedrogomez.dev/proyecto/escapaf",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "pedrogomez.dev/proyecto/escapaf/*",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "pedrogomez.dev/proyecto/EscapAF",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "pedrogomez.dev/proyecto/EscapAF/*",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "www.pedrogomez.dev/proyectos/EscapAF",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "www.pedrogomez.dev/proyectos/EscapAF/*",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "www.pedrogomez.dev/proyectos/escapaf",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "www.pedrogomez.dev/proyectos/escapaf/*",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "www.pedrogomez.dev/proyecto/escapaf",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "www.pedrogomez.dev/proyecto/escapaf/*",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "www.pedrogomez.dev/proyecto/EscapAF",
+      "zone_name": "pedrogomez.dev",
+    },
+    {
+      "pattern": "www.pedrogomez.dev/proyecto/EscapAF/*",
+      "zone_name": "pedrogomez.dev",
+    },
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+  },
+}

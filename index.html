@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>EscapAF · El último tañido</title>
+    <meta
+      name="description"
+      content="Londres, 1893. Seis salas, una llave y un campanario que nunca debe dar las doce. Escape room de terror gótico en primera persona."
+    />
+    <meta property="og:image" content="https://www.pedrogomez.dev/proyectos/EscapAF/londres.webp" />
+    <link rel="icon" href="/sello.svg" />
+    <link rel="preload" href="/londres.webp" as="image" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="volume" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8m3-11q7 7 0 14" />
+        </symbol>
+        <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 9l6 6m-6 0 6-6" /></symbol>
+        <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></symbol>
+        <symbol id="book" viewBox="0 0 24 24">
+          <path d="M2 5q6-2 10 1 4-3 10-1v15q-6-2-10 1-4-3-10-1zM12 6v15" />
+        </symbol>
+        <symbol id="headset" viewBox="0 0 24 24">
+          <path d="M3 15v-3a9 9 0 1 1 18 0v3M3 13q0-1 4-1v9q-4 0-4-2zm18 0q0-1-4-1v9q4 0 4-2z" />
+        </symbol>
+      </defs>
+    </svg>
+    <canvas id="world" hidden></canvas>
+    <main id="menu">
+      <canvas id="weather"></canvas>
+      <section id="title">
+        <svg class="crest" viewBox="0 0 320 105" fill="none" stroke="currentColor">
+          <g id="wing">
+            <path
+              d="M4 55h95q17 0 28-14 3-6-3-6c-12 0-13 29 7 29q12 0 20-10M62 50h32q14 0 24-10M75 59h28q9 0 18 10t17 5M101 43l9-4-4 5-11 3"
+            />
+            <path fill="currentColor" d="M49 52l6 3-6 3-9-3zm49 11 8 2 6 7-10-5z" />
+            <path d="M160 4q-3 17-11 22c-16 12-29 20-15 33q4 3 8-2c4-7-8-7-5-1M160 12l-31 34 31 39" />
+          </g>
+          <use href="#wing" transform="translate(320,0) scale(-1,1)" />
+          <circle cx="160" cy="43" r="20" />
+          <circle cx="160" cy="43" r="23" stroke-dasharray="1 3" />
+          <path
+            fill="currentColor"
+            d="M157 44a6 6 0 1 1 6 0l2 11h-10zm3 34 3 10-3 12-3-12zM160 3l3 9-3 6-3-6Z"
+          />
+        </svg>
+        <h1>Escap<span>AF</span></h1>
+        <div class="subtitle">El último tañido</div>
+        <nav>
+          <button id="play" class="main">Nueva partida</button><button id="again" hidden>Nueva partida</button
+          ><button id="guide">Cómo jugar</button><button id="options">Ajustes</button>
+        </nav>
+      </section>
+      <footer>
+        <span
+          ><svg><use href="#headset" /></svg> Se recomienda jugar con auriculares</span
+        ><a href="https://www.pedrogomez.dev/#juegos">Pedro Gómez</a>
+      </footer>
+    </main>
+    <div id="vignette"></div>
+    <div id="hud" hidden>
+      <section id="objective">
+        <div id="phase" class="small"></div>
+        <h2 id="room"></h2>
+        <p id="task"></p>
+      </section>
+      <div id="markers"></div>
+      <div id="cross"></div>
+      <div id="target"></div>
+      <div id="keys">
+        <kbd>WASD</kbd> Moverse <kbd>Ratón</kbd> Mirar <kbd>E</kbd> Usar <kbd>J</kbd> Diario
+        <kbd>P</kbd> Pausa
+      </div>
+      <div id="stick"><i></i></div>
+      <button id="use" aria-label="Interactuar">✧</button>
+    </div>
+    <div id="tools">
+      <button id="diary" title="Diario y pistas (J)" hidden>
+        <svg><use href="#book" /></svg></button
+      ><button id="sound" title="Sonido (M)">
+        <svg><use href="#volume" /></svg></button
+      ><button id="full" title="Pantalla completa (F)">
+        <svg><use href="#expand" /></svg></button
+      ><button id="pause" title="Pausa (P)" hidden>
+        <svg><path d="M8 5v14m8-14v14" stroke-width="3" /></svg>
+      </button>
+    </div>
+    <div id="toast" role="status"></div>
+    <div id="fade" hidden></div>
+    <dialog id="dialog" aria-labelledby="heading">
+      <button id="close" aria-label="Cerrar">×</button>
+      <div id="panel"></div>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
