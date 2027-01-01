@@ -47,3 +47,5 @@ El Worker de Cloudflare sirve `dist/` bajo `/proyectos/EscapAF/`. Las variantes 
 - Texturas CC0 de Poly Haven. [Stone Brick Wall 001](https://polyhaven.com/a/stone_brick_wall_001), [Medieval Blocks 03](https://polyhaven.com/a/medieval_blocks_03), [Stone Floor](https://polyhaven.com/a/stone_floor) y [Wood Planks](https://polyhaven.com/a/wood_planks).
 - Tipografías Cinzel, Cormorant Garamond y Figtree distribuidas mediante Fontsource. Las licencias de las fuentes y de Three.js están en `public/`.
 - Ilustraciones de portada, vidrieras y vista de Londres creadas con el generador de imágenes integrado de OpenAI. [Descripción utilizada](PORTADA.md).
+
+© 2027 Pedro Gómez
